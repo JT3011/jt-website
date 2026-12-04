@@ -10,31 +10,132 @@ function sessionRow(event,parent=false){
   if(!parent)return renderCoachSessionRow(event);
   return `<article class="cal-row ${!active(event)?'cal-cancelled':''}"><time datetime="${e(event.start)}">${time(event.start)}<small>to ${time(event.end)}</small></time><div class="cal-detail"><div class="cal-row-top"><strong>${e(parent?event.name:event.players?.join(' & ')||event.name)}</strong><span class="cal-tag">${!active(event)?'Cancelled':event.needs_link?'JT review':event.account_pending?'Matched':e(event.status.replace('_',' '))}</span></div>${!parent?`<p>${e(event.name)}</p>`:''}<p>${e(event.coach)}${event.venue?` · ${e(event.venue)}`:''}</p><div class="cal-actions">${event.session_id||event.source==='Calendly'?`<a class="cal-link cal-plan-link" href="/performance-hub-plans.html?${event.source==='Calendly'?'booking='+encodeURIComponent(event.id):'session='+encodeURIComponent(event.session_id)}">Session plan</a>`:''}${event.player_id&&!parent?`<a class="cal-link" href="/performance-hub-portal.html?player=${encodeURIComponent(event.player_id)}">Player</a>`:''}${event.session_id&&!parent?`<a class="cal-link" href="/performance-hub-coach-dashboard.html?day=${zoneDay(new Date(event.start))}&session=${encodeURIComponent(event.session_id)}">${event.status==='completed'?'Session log':'Log session'} ↗</a>`:''}${parent&&bookingLink(event.booking_url)?`<a class="cal-link" href="${e(bookingLink(event.booking_url))}" target="_blank" rel="noopener noreferrer">Book with coach ↗</a>`:''}${event.needs_link?'<span class="cal-muted">Player match needs review.</span>':''}</div></div></article>`;
 }
-const icon=(name)=>`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${name==='refresh'?'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17"/>':`<path d="${name==='prev'?'m14 7-5 5 5 5':'m10 7 5 5-5 5'}"/>`}</svg>`;
-function dateControls(){return `<div class="cal-toolbar"><div class="cal-date-group"><button type="button" class="cal-button cal-step" data-cal-prev aria-label="Previous day">${icon('prev')}</button><label class="cal-date-picker"><span class="cal-date-text" data-cal-date-text aria-hidden="true"></span><input data-cal-day type="date" aria-label="Choose a day" value="${zoneDay()}"></label><button type="button" class="cal-button cal-step" data-cal-next aria-label="Next day">${icon('next')}</button></div><button type="button" class="cal-button cal-today" data-cal-today>Today</button><button type="button" class="cal-button cal-refresh" data-cal-refresh aria-label="Refresh sessions" title="Refresh sessions">${icon('refresh')}</button></div>`;}
-function syncDate(root){
-  const input=root.querySelector('[data-cal-day]');
-  if(!input.value)input.value=zoneDay();
-  const day=input.value+'T12:00:00Z';
-  root.querySelector('[data-cal-date-text]').textContent=ukDate(day,{weekday:'short',day:'numeric',month:'short'});
-  root.querySelector('[data-cal-year]').textContent=input.value.slice(0,4);
+const iconPaths = {
+  prev: '<path d="m14 7-5 5 5 5"/>',
+  next: '<path d="m10 7 5 5-5 5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4m9-4v4M4 10.5h16"/>',
+  refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17"/>'
+};
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${iconPaths[name]}</svg>`;
+
+function dateControls() {
+  return `<div class="cal-toolbar">
+    <div class="cal-date-group">
+      <button type="button" class="cal-button cal-step" data-cal-prev aria-label="Previous day">${icon('prev')}</button>
+      <button type="button" class="cal-date-picker" data-cal-day value="${zoneDay()}" aria-haspopup="dialog">
+        ${icon('calendar')}<span class="cal-date-text" data-cal-date-text></span>
+      </button>
+      <button type="button" class="cal-button cal-step" data-cal-next aria-label="Next day">${icon('next')}</button>
+    </div>
+    <button type="button" class="cal-button cal-today" data-cal-today>Today</button>
+    <button type="button" class="cal-button cal-refresh" data-cal-refresh aria-label="Refresh sessions" title="Refresh sessions">${icon('refresh')}</button>
+  </div>
+  <dialog class="cal-dialog" aria-label="Choose a schedule date">
+    <div class="cal-month-nav">
+      <button type="button" data-cal-month="-1" aria-label="Previous month">${icon('prev')}</button>
+      <strong data-cal-month-title aria-live="polite"></strong>
+      <button type="button" data-cal-month="1" aria-label="Next month">${icon('next')}</button>
+    </div>
+    <div class="cal-weekdays" aria-hidden="true">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day => `<span>${day}</span>`).join('')}</div>
+    <div class="cal-days" data-cal-days></div>
+    <button type="button" class="cal-dismiss" data-cal-dismiss>Cancel</button>
+  </dialog>`;
 }
+
+const calendarDate = day => new Date(`${day}T12:00:00Z`);
+const dateKey = date => date.toISOString().slice(0, 10);
+function validDay(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000')) return false;
+  const date = calendarDate(day);
+  return Number.isFinite(date.getTime()) && dateKey(date) === day;
+}
+
+function syncDate(root) {
+  const trigger = root.querySelector('[data-cal-day]');
+  const date = calendarDate(trigger.value);
+  root.querySelector('[data-cal-date-text]').textContent = ukDate(date, {weekday:'short', day:'numeric', month:'short'});
+  root.querySelector('[data-cal-year]').textContent = trigger.value.slice(0, 4);
+  trigger.setAttribute('aria-label', 'Choose a date, ' + ukDate(date, {dateStyle:'full'}));
+}
+
 function calendarState(root,state){
   root.dataset.state=state;root.setAttribute('aria-busy',String(state==='loading'));
   root.querySelector('[data-cal-refresh]').disabled=state==='loading';
   const coach=root.querySelector('[data-cal-coach]');
   if(coach)coach.disabled=state==='loading'||!root.dataset.coachesReady;
 }
-function wireDates(root,load){
-  const q=s=>root.querySelector(s),reload=(refresh=false)=>{syncDate(root);load(refresh);};
+function wireDates(root, load) {
+  const q = selector => root.querySelector(selector);
+  const trigger = q('[data-cal-day]');
+  const dialog = q('.cal-dialog');
+  const days = q('[data-cal-days]');
+  let monthStart;
+
+  function selectDay(day) {
+    if (!validDay(day)) return;
+    trigger.value = day;
+    syncDate(root);
+    load();
+  }
+
+  function renderMonth(focusDay) {
+    monthStart = calendarDate(focusDay);
+    monthStart.setUTCDate(1);
+    q('[data-cal-month-title]').textContent = ukDate(monthStart, {month:'long', year:'numeric'});
+    const offset = (monthStart.getUTCDay() + 6) % 7;
+    const today = zoneDay();
+    const buttons = [];
+    const date = new Date(monthStart);
+    while (date.getUTCMonth() === monthStart.getUTCMonth()) {
+      const day = dateKey(date);
+      const firstColumn = date.getUTCDate() === 1 ? ` style="grid-column-start:${offset + 1}"` : '';
+      buttons.push(`<button type="button" value="${day}" tabindex="${day === focusDay ? 0 : -1}"
+        aria-label="${ukDate(date, {dateStyle:'full'})}" aria-pressed="${day === trigger.value}"
+        ${day === today ? 'aria-current="date"' : ''}${firstColumn}>${date.getUTCDate()}</button>`);
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
+    days.innerHTML = buttons.join('');
+  }
+
+  trigger.onclick = () => {
+    renderMonth(trigger.value);
+    dialog.showModal();
+    days.querySelector('[tabindex="0"]').focus();
+  };
+  dialog.onclose = () => trigger.focus();
+  q('[data-cal-dismiss]').onclick = () => dialog.close();
+  for (const button of dialog.querySelectorAll('[data-cal-month]')) {
+    button.onclick = () => {
+      const next = new Date(monthStart);
+      next.setUTCMonth(next.getUTCMonth() + Number(button.dataset.calMonth));
+      const firstDay = dateKey(next);
+      if (validDay(firstDay)) {
+        renderMonth(firstDay.slice(0, 7) === trigger.value.slice(0, 7) ? trigger.value : firstDay);
+      }
+    };
+  }
+  days.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    dialog.close();
+    selectDay(button.value);
+  };
+  days.onkeydown = event => {
+    const offsets = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7};
+    if (!Object.hasOwn(offsets, event.key)) return;
+    event.preventDefault();
+    const day = shift(event.target.value, offsets[event.key]);
+    if (validDay(day)) {
+      renderMonth(day);
+      days.querySelector('[tabindex="0"]').focus();
+    }
+  };
+
+  q('[data-cal-today]').onclick = () => selectDay(zoneDay());
+  q('[data-cal-prev]').onclick = () => selectDay(shift(trigger.value, -1));
+  q('[data-cal-next]').onclick = () => selectDay(shift(trigger.value, 1));
+  q('[data-cal-refresh]').onclick = () => load(true);
   syncDate(root);
-  const input=q('[data-cal-day]');
-  const openPicker=()=>{if(typeof input.showPicker==='function'){try{input.showPicker();}catch{ /* Native keyboard entry remains available. */ }}};
-  input.addEventListener('click',openPicker);
-  input.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&typeof input.showPicker==='function'){event.preventDefault();openPicker();}});
-  input.onchange=()=>reload();q('[data-cal-refresh]').onclick=()=>reload(true);
-  q('[data-cal-today]').onclick=()=>{q('[data-cal-day]').value=zoneDay();reload();};
-  for(const[selector,n]of[['prev',-1],['next',1]])q(`[data-cal-${selector}]`).onclick=()=>{q('[data-cal-day]').value=shift(q('[data-cal-day]').value||zoneDay(),n);reload();};
 }
 const listVersions=new WeakMap();
 function renderLists(root,data,parent=false){
@@ -71,7 +172,7 @@ export function mountCoachSchedule(root){
   root.classList.add('jt-schedule','cal-premium');root.innerHTML=`<div class="cal-heading-row"><h2>Schedule</h2><span class="cal-timezone"><span data-cal-year></span><i aria-hidden="true">·</i>UK time</span></div><div class="cal-controls"><div class="cal-coach-select"><label><span class="cal-field-label">Coach</span><select data-cal-coach disabled><option value="">Loading…</option></select></label><button class="cal-button" data-cal-mine hidden>My sessions</button></div>${dateControls()}</div><div class="cal-status" role="status" aria-live="polite" data-cal-status>Loading your private schedule…</div>${columns}<details class="cal-calendar-links"><summary>Booking links</summary><a class="cal-link" data-cal-booking hidden target="_blank" rel="noopener noreferrer">Booking link ↗</a><a class="cal-link" href="https://calendly.com/app/scheduled_events/user/me" target="_blank" rel="noopener noreferrer">Open Calendly ↗</a></details><div data-cal-linking></div><div data-cal-coach-accounts></div><details class="cal-setup"><summary>Calendar settings</summary><p>Connect Calendly for automatic booking updates. JT sees the team; each coach sees their own sessions. Use a Calendly account with access to the calendars you want to sync.</p><form data-cal-connect><label>Calendly personal access token<input name="token" type="password" required maxlength="5000" autocomplete="off" placeholder="Paste token securely"></label><p>Create a token in Calendly → Integrations & apps → API & webhooks. Include scheduled_events:read, users:read, organizations:read, webhooks:read and webhooks:write. The token is encrypted on the server.</p><button class="cal-button" type="submit">Connect Calendly</button><p class="cal-connect-status" role="status"></p></form></details><details data-airtable-setup hidden><summary>Credit settings</summary><p>JT’s Airtable base stays the source of truth. Connect a token with data.records:read access to that base so parents see the latest saved balances.</p><form data-airtable-connect><label>Airtable personal access token<input name="token" type="password" required maxlength="5000" autocomplete="off"></label><button class="cal-button" type="submit">Connect credit balances</button><p role="status"></p></form></details>`;
   const q=s=>root.querySelector(s);let sequence=0;
   const detachSessionActions=wireSessionActions(root);
-  const dayFromUrl=new URLSearchParams(location.search).get('day');if(/^\d{4}-\d{2}-\d{2}$/.test(dayFromUrl||''))q('[data-cal-day]').value=dayFromUrl;
+  const dayFromUrl=new URLSearchParams(location.search).get('day');if(validDay(dayFromUrl))q('[data-cal-day]').value=dayFromUrl;
   function linking(data){
     const items=data.needs_link||[];q('[data-cal-linking]').innerHTML=items.length?`<details class="cal-review"><summary>${items.length} booking${items.length===1?' needs':'s need'} linking · JT review</summary><p>These names need a check. Choose the player and the coach delivering the session. For a shared family email, leave “Remember email” off and link each booking to the correct child.</p>${items.map(x=>`<form class="cal-link-form" data-booking="${e(x.id)}"><h4>${e(x.name)} · ${ukDate(x.start,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</h4><p>${e(x.event)}<br>${e(x.email)}</p>${x.reason==='coach_not_linked'?'<p>Choose the coach who will deliver this session. A missing coach needs an approved Hub account first — use Coach access below.</p>':''}<div class="cal-form-grid"><label>Player<select name="player" required><option value="">Choose player</option>${data.players.map(p=>`<option value="${e(p.id)}" ${p.id===x.player?'selected':''}>${e(p.name)}</option>`).join('')}</select></label><label>Delivering coach<select name="coach" required><option value="">Choose coach</option>${(data.link_coaches||data.coaches).map(c=>`<option value="${e(c.id)}" ${c.id===x.coach?'selected':''}>${e(c.name)}</option>`).join('')}</select></label></div><label class="cal-check"><input name="remember_email" type="checkbox">Remember this email for this player</label><label class="cal-check"><input name="remember_coach" type="checkbox">Use this coach for future “${e(x.event)}” bookings</label><button class="cal-button" type="submit">Link booking</button><p class="cal-form-status" role="status"></p></form>`).join('')}</details>`:'';
     for(const form of root.querySelectorAll('.cal-link-form'))form.onsubmit=async event=>{event.preventDefault();const button=form.querySelector('button'),status=form.querySelector('[role="status"]');button.disabled=true;status.textContent='Linking booking…';try{await hubApi('coach-schedule',{action:'link',booking:form.dataset.booking,player:form.elements.player.value,coach:form.elements.coach.value,remember_email:form.elements.remember_email.checked,remember_coach:form.elements.remember_coach.checked});await load();}catch(error){status.textContent=error.message;button.disabled=false;}};

@@ -145,7 +145,9 @@ async function loadToday() {
   if(version!==dayLoadVersion)return;
   todaySessions = (data || []).filter(s=>!calendarSessionIds||calendarSessionIds.has(s.session_id));
   renderSessions();
-  $("todayLabel").textContent=fmtDateLong(new Date(`${selectedDay}T12:00:00Z`));
+  const dayLabel = fmtDateLong(new Date(`${selectedDay}T12:00:00Z`));
+  $("todayLabel").textContent = dayLabel;
+  $("sessionLogDay").textContent = dayLabel;
   const requested=new URLSearchParams(location.search).get("session");
   if(requested&&todaySessions.some(s=>s.session_id===requested)){history.replaceState(null,"",`?day=${selectedDay}`);await openSession(requested);}
 }
@@ -171,7 +173,7 @@ function renderSessions() {
   if (!todaySessions.length) {
     wrap.innerHTML = `
       <div class="empty">
-        No sessions are connected for today yet.<br>
+        No session logs for this day yet.<br>
         Use the calendar above for your bookings. Add a session here to write feedback and upload clips.
       </div>
     `;

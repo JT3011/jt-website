@@ -49,12 +49,12 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/images/jt-hub-applogo-192-v3.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/images/jt-hub-applogo-v3.png">
   <script defer src="/pwa-register.js?v=20260827.3"></script>
-<link rel="stylesheet" href="/performance-hub-coach-schedule.css?v=20261101-name-link"><script type="module" src="/performance-hub-coach-schedule.js?v=20261101-schedule"></script>
+<link rel="stylesheet" href="/performance-hub-coach-schedule.css?v=20261101-name-link"><script type="module" src="/performance-hub-coach-schedule.js?v=20261204-calendar"></script>
 <link rel="stylesheet" href="/performance-hub-ui.css?v=20261101-premium">
 <link rel="stylesheet" href="/jt-navigation.css?v=20261101.3">
 <script defer src="/jt-navigation.js?v=20261101.3"></script>
 <script defer src="/performance-hub-ui.js?v=20261101-centred"></script>
-<link rel="stylesheet" href="/performance-hub-schedule-premium.css?v=20261101.1">
+<link rel="stylesheet" href="/performance-hub-schedule-premium.css?v=20261204-calendar">
 </head>
 <body class="jt-hub-ui" data-hub-page="/performance-hub-coach-dashboard.html">
 <header class="topbar"><div class="topbar-inner">
@@ -71,7 +71,7 @@
     </section>
     <section data-coach-schedule></section>
     <section class="stats"><div class="stat"><strong id="sessionCount">0</strong><span>Session records</span></div><div class="stat"><strong id="completedCount">0</strong><span>Completed</span></div><div class="stat"><strong id="mediaCount">0</strong><span>Clips / Photos</span></div></section>
-    <div class="section-head"><div><div class="eyebrow">Today</div><h2>Session logs</h2></div><button class="pill-btn gold" id="addSession">+ Log session</button></div>
+    <div class="section-head"><div><div class="eyebrow" id="sessionLogDay"></div><h2>Session logs</h2></div><button class="pill-btn gold" id="addSession">+ Log session</button></div>
     <section class="session-list" id="sessionList"></section>
     <div class="section-head"><div><div class="eyebrow">Your players</div><h2>Players</h2></div><p>Find a player to log their session.</p></div>
     <section class="panel"><div class="search-row"><input id="playerSearch" placeholder="Search player name, position or level"><button class="pill-btn gold" id="searchPlayers">Search</button></div><div class="player-results" id="playerResults"></div></section>
@@ -104,7 +104,7 @@
 </div></div>
 
 <div class="toast hidden" id="toast"></div>
-<script type="module" src="/performance-hub-coach-dashboard.js?v=20261107-auto"></script>
+<script type="module" src="/performance-hub-coach-dashboard.js?v=20261204-calendar"></script>
   <script type="module" src="/performance-hub-needs-linking.js?v=gold-20261005"></script>
 <script src="/performance-hub-portal-link.js?v=20261029"></script>
 </body>
