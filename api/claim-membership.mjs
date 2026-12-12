@@ -1,3 +1,5 @@
+import { eligibleHubCheckout } from "../lib/hub-checkout.mjs";
+
 const JSON_HEADERS = {
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
@@ -330,34 +332,10 @@ export default {
           stripeSecretKey
         );
 
-      const correctPrice =
-        stripeSession.line_items?.data?.some(
-          (item) =>
-            item.price?.id === expectedPriceId
-        ) === true;
+      const checkout = eligibleHubCheckout(stripeSession, expectedPriceId);
+      const subscriptionStatus = checkout?.status;
 
-      const subscription =
-        typeof stripeSession.subscription === "object"
-          ? stripeSession.subscription
-          : null;
-
-      const subscriptionStatus =
-        subscription?.status || null;
-
-      const validSubscriptionStatus = [
-        "trialing",
-        "active",
-      ].includes(subscriptionStatus);
-
-      const verifiedCheckout =
-        stripeSession.livemode === true &&
-        stripeSession.status === "complete" &&
-        stripeSession.mode === "subscription" &&
-        correctPrice &&
-        validSubscriptionStatus &&
-        (stripeSession.payment_status === "paid" || (subscriptionStatus === "trialing" && stripeSession.payment_status === "no_payment_required"));
-
-      if (!verifiedCheckout) {
+      if (!checkout) {
         return jsonResponse(
           {
             claimed: false,
@@ -467,7 +445,7 @@ export default {
           stripe_subscription_id:
             stripeSubscriptionId,
           stripe_price_id:
-            expectedPriceId,
+            checkout.priceId,
           subscription_status:
             subscriptionStatus,
           updated_at: now,

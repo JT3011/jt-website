@@ -118,6 +118,15 @@
 
     async function initialise() {
       try {
+        // A nutrition signup's confirmation email lands here. Return to the
+        // signup page to claim the verified checkout instead of opening the free profile.
+        const { data: { session } } = await supabase.auth.getSession();
+        const metadata = session?.user?.user_metadata;
+        const pending = metadata?.nutrition_checkout_session;
+        if (metadata?.service_focus === "nutrition" && /^cs_live_[A-Za-z0-9]+$/.test(pending || "")) {
+          window.location.replace("/nutrition?session_id=" + encodeURIComponent(pending) + "#signup");
+          return;
+        }
         const access = await requireFreeAccess();
         if (!access) return;
         document.documentElement.classList.remove("jt-profile-routing");

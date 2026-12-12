@@ -1,3 +1,5 @@
+import { eligibleHubCheckout } from "../lib/hub-checkout.mjs";
+
 export default {
   async fetch(request) {
     const headers = {
@@ -96,29 +98,8 @@ export default {
         );
       }
 
-      const correctPrice = session.line_items?.data?.some(
-        (item) => item.price?.id === expectedPriceId
-      );
-
-      const subscriptionStatus =
-        typeof session.subscription === "object"
-          ? session.subscription?.status
-          : null;
-
-      const validSubscriptionStatus = [
-        "trialing",
-        "active",
-      ].includes(subscriptionStatus);
-
-      const verified =
-        session.livemode === true &&
-        session.status === "complete" &&
-        session.mode === "subscription" &&
-        correctPrice === true &&
-        validSubscriptionStatus &&
-        (session.payment_status === "paid" || (subscriptionStatus === "trialing" && session.payment_status === "no_payment_required"));
-
-      if (!verified) {
+      const checkout = eligibleHubCheckout(session, expectedPriceId);
+      if (!checkout) {
         return new Response(
           JSON.stringify({
             verified: false,
@@ -135,12 +116,10 @@ export default {
       return new Response(
         JSON.stringify({
           verified: true,
-          email:
-            session.customer_details?.email ||
-            session.customer_email ||
-            null,
-          subscriptionStatus,
-          serviceFocus: session.client_reference_id === "nutrition" ? "nutrition" : null,
+          email: checkout.paidNutrition ? null :
+            (session.customer_details?.email || session.customer_email || null),
+          subscriptionStatus: checkout.status,
+          serviceFocus: checkout.paidNutrition || session.client_reference_id === "nutrition" ? "nutrition" : null,
         }),
         {
           status: 200,
