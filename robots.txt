@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://jt-website-orpin.vercel.app/sitemap.xml
+Sitemap: https://jtmindbodybalance.com/sitemap.xml

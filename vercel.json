@@ -21,6 +21,17 @@
   },
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "jt-website-orpin\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://jtmindbodybalance.com/",
+      "permanent": true
+    },
+    {
       "source": "/performance-hub-avatar.html",
       "destination": "/performance-hub-portal.html",
       "permanent": false
